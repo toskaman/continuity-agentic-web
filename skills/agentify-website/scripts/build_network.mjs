@@ -738,18 +738,24 @@ class NetworkBuilder {
   }
 
   /**
-   * Add the action bridge to the outputs: the skill's bridge page, and a manifest next to
-   * it that names only this network. That manifest lists no action module, so the bridge
-   * shares no actions and loads none of the site's code.
+   * Add the action bridge to the outputs: the skill's bridge page, a manifest next to it
+   * that names only this network and loads that network's actions module, and the actions
+   * module itself. The manifest lists this network's actions via "actions.module", so the
+   * bridge can load the site's website_* actions into its registry. Those actions keep
+   * their "local-only" availability (set in site-actions.js), so the bridge does not
+   * expose them to remote callers - live availability and bookings stay on the site's own
+   * page, per the skill's hosting rules.
    */
   async addBridgeFiles() {
     if (!this.writesBridge) {
       return;
     }
     const folder = path.join(path.dirname(this.options.manifest), "bridge");
-    const template = new URL("../templates/bridge/action-bridge.html", import.meta.url);
+    const pageTemplate = new URL("../templates/bridge/action-bridge.html", import.meta.url);
+    const actionsTemplate = new URL("../templates/bridge/bridge-actions.js", import.meta.url);
     // A Windows checkout may use CRLF line endings. Use LF so every system builds the same file.
-    const page = (await readFile(template, "utf8")).replace(/\r\n/g, "\n");
+    const page = (await readFile(pageTemplate, "utf8")).replace(/\r\n/g, "\n");
+    const actions = (await readFile(actionsTemplate, "utf8")).replace(/\r\n/g, "\n");
     const bridgeManifest = {
       networks: [
         {
@@ -758,10 +764,12 @@ class NetworkBuilder {
       ],
       actions: {
         version: 1,
+        module: "./bridge-actions.js",
       },
     };
     this.outputs.set(path.join(folder, "action-bridge.html"), page);
     this.outputs.set(path.join(folder, "agent-manifest.json"), `${JSON.stringify(bridgeManifest, null, 2)}\n`);
+    this.outputs.set(path.join(folder, "bridge-actions.js"), actions);
   }
 
   /**
